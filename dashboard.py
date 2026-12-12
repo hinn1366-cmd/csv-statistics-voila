@@ -17,6 +17,31 @@ class CsvStatisticsDashboard:
     MAX_ROWS = 300_000
     MAX_COLUMNS = 200
 
+    # Giao diện màu: đổi các mã màu ở đây nếu muốn tông khác
+    STYLE = """
+    <style>
+    body, .jp-Notebook { background:linear-gradient(135deg,#ffe3f1,#e8e4ff 50%,#dcf6ff) !important;
+                         background-attachment:fixed !important; }
+    #main, #rendered_cells, .jp-Cell, .jp-OutputArea, .jp-OutputArea-output { background:transparent !important; }
+    .jp-MarkdownOutput { display:none !important; }
+    .csv-hero { padding:24px; border-radius:20px; color:white; text-align:center; margin-bottom:16px;
+                background:linear-gradient(120deg,#ff5f9e,#a855f7,#3b82f6);
+                box-shadow:0 8px 24px rgba(168,85,247,.35); }
+    .csv-hero h2 { margin:0 0 6px; font-size:28px; color:white; }
+    .csv-app .lm-AccordionPanel-title, .csv-app .jupyter-widget-Collapse-header {
+                color:white !important; font-weight:700; border:0 !important; border-radius:12px; }
+    .csv-app .lm-AccordionPanel-title *, .csv-app .jupyter-widget-Collapse-header * { color:white !important; }
+    .csv-app .jupyter-widget-Accordion-child:nth-of-type(1) .jupyter-widget-Collapse-header { background:#ec4899 !important; }
+    .csv-app .jupyter-widget-Accordion-child:nth-of-type(2) .jupyter-widget-Collapse-header { background:#8b5cf6 !important; }
+    .csv-app .jupyter-widget-Accordion-child:nth-of-type(3) .jupyter-widget-Collapse-header { background:#0ea5a4 !important; }
+    .csv-app .jupyter-widget-Accordion-child:nth-of-type(4) .jupyter-widget-Collapse-header { background:#f97316 !important; }
+    .csv-app .jupyter-widget-Collapse-contents { background:white !important; border-radius:12px; }
+    .csv-app button.jupyter-button { border-radius:999px; font-weight:600; }
+    .csv-app h3 { color:#7c3aed; }
+    .csv-app table th { background:#ede9fe !important; color:#4c1d95; }
+    </style>
+    """
+
     def __init__(self) -> None:
         self.df: Optional[pd.DataFrame] = None
         self.file_name: Optional[str] = None
@@ -25,12 +50,10 @@ class CsvStatisticsDashboard:
         self._set_data_controls(False)
 
     def _create_widgets(self) -> None:
-        self.title = widgets.HTML("""
-        <div style="padding:18px 22px;border-radius:14px;
-        background:linear-gradient(135deg,#0b5cab,#338eda);
-        color:white;margin-bottom:16px">
-          <h2 style="margin:0 0 6px 0">Phân tích thống kê dữ liệu CSV</h2>
-          <div>Upload dữ liệu, chọn biến, tính thống kê và trực quan hóa.</div>
+        self.title = widgets.HTML(self.STYLE + """
+        <div class="csv-hero">
+          <h2>🌈 Phân tích thống kê dữ liệu CSV 📊</h2>
+          <div>✨ Upload dữ liệu, chọn biến, tính thống kê và trực quan hóa ✨</div>
         </div>""")
         self.upload = widgets.FileUpload(
             accept=".csv,text/csv", multiple=False,
@@ -140,7 +163,7 @@ class CsvStatisticsDashboard:
             selected_index=0
         )
         for index, name in enumerate(
-            ["Upload CSV", "Bảng dữ liệu", "Thống kê", "Biểu đồ"]
+            ["📁 Upload CSV", "📋 Bảng dữ liệu", "🧮 Thống kê", "🎨 Biểu đồ"]
         ):
             accordion.set_title(index, name)
         self.root = widgets.VBox(
@@ -148,6 +171,7 @@ class CsvStatisticsDashboard:
              widgets.HTML("<small>Dữ liệu chỉ tồn tại trong phiên hiện tại.</small>")],
             layout=widgets.Layout(width="100%", max_width="1200px", margin="0 auto")
         )
+        self.root.add_class("csv-app")
 
     def _register_callbacks(self) -> None:
         self.upload.observe(self._on_upload, names="value")
@@ -353,27 +377,34 @@ class CsvStatisticsDashboard:
                 )
                 if chart == "hist":
                     ax.hist(self._numeric_values(y_col), bins=self.bins.value,
-                            edgecolor="black", alpha=0.75)
+                            edgecolor="white", color="#a855f7")
                     ax.set(xlabel=y_col, ylabel="Tần số",
                            title=f"Histogram của {y_col}")
                 elif chart == "box":
-                    ax.boxplot(self._numeric_values(y_col), tick_labels=[y_col])
+                    ax.boxplot(self._numeric_values(y_col), tick_labels=[y_col],
+                               patch_artist=True,
+                               boxprops={"facecolor": "#f9a8d4"},
+                               medianprops={"color": "#7c3aed", "linewidth": 2})
                     ax.set(ylabel="Giá trị", title=f"Boxplot của {y_col}")
                 elif chart in {"scatter", "line"}:
                     data = self.df[[x_col, y_col]].copy()
                     data[y_col] = pd.to_numeric(data[y_col], errors="coerce")
                     data = data.dropna()
                     if chart == "scatter":
-                        ax.scatter(data[x_col], data[y_col], alpha=0.7)
+                        ax.scatter(data[x_col], data[y_col], s=90, c=range(len(data)),
+                                   cmap="rainbow")
                     else:
-                        ax.plot(data[x_col], data[y_col], marker="o", markersize=3)
+                        ax.plot(data[x_col], data[y_col], marker="o", markersize=6, color="#ec4899",
+                                linewidth=2.5)
                     ax.set(xlabel=x_col, ylabel=y_col,
                            title=f"{y_col} theo {x_col}")
                 else:
                     data = self.df[[x_col, y_col]].copy()
                     data[y_col] = pd.to_numeric(data[y_col], errors="coerce")
                     grouped = data.dropna().groupby(x_col)[y_col].mean().head(30)
-                    grouped.plot(kind="bar", ax=ax, color="#338eda")
+                    colors = ["#ec4899", "#8b5cf6", "#0ea5a4", "#f97316", "#3b82f6", "#eab308"]
+                    grouped.plot(kind="bar", ax=ax, color=[
+                        colors[i % len(colors)] for i in range(len(grouped))])
                     ax.set(xlabel=x_col, ylabel=f"Trung bình {y_col}",
                            title=f"Trung bình {y_col} theo {x_col}")
                 ax.grid(alpha=0.2)
